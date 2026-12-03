@@ -42,18 +42,19 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (forceRefresh = false) => {
     setRefreshing(true);
     setError(null);
+    const query = forceRefresh ? '?refresh=1' : '';
     try {
       // Fetch current rates
-      const ratesRes = await fetch('/api/rates');
+      const ratesRes = await fetch(`/api/rates${query}`);
       if (!ratesRes.ok) throw new Error('Error al obtener tasas');
       const ratesJson = await ratesRes.json();
       setRates(ratesJson);
 
       // Fetch history
-      const historyRes = await fetch('/api/history');
+      const historyRes = await fetch(`/api/history${query}`);
       if (historyRes.ok) {
         const historyJson = await historyRes.json();
         setHistory(historyJson);
@@ -68,7 +69,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetchData();
+    fetchData(false);
   }, [fetchData]);
 
   if (loading && !rates) {
@@ -117,7 +118,7 @@ export default function App() {
             </div>
           </div>
           <button 
-            onClick={fetchData} 
+            onClick={() => fetchData(true)} 
             disabled={refreshing}
             className="flex items-center gap-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 px-3.5 py-2 text-xs font-semibold text-yellow-400 transition-all duration-200 active:scale-95 disabled:opacity-50"
           >
