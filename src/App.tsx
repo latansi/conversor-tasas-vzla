@@ -136,6 +136,11 @@ function formatRate(value?: number | null): string {
   return value.toFixed(2);
 }
 
+function roundRateTo2(value?: number | null): number {
+  if (value == null || isNaN(value) || value <= 0) return 0;
+  return Number(value.toFixed(2));
+}
+
 function extractDayName(label?: string | null): string {
   if (!label) return 'Próximo día hábil';
   const commaIdx = label.indexOf(',');
@@ -793,13 +798,14 @@ function ConverterCard({
   const nextDayActive = Boolean(useNextDay && rates.bcv_next_day?.is_published);
   const nextDayShort = extractDayName(rates.bcv_next_day?.fecha_valor_label);
 
-  const bcvUsdPrice = nextDayActive
-    ? rates.bcv_next_day.usd
-    : rates.bcv.price;
-  const bcvEurPrice = nextDayActive
-    ? rates.bcv_next_day.eur
-    : rates.bcv_eur?.price || 0;
-  const usdtPrice = rates.binance.avg;
+  const vigenteUsdRate = roundRateTo2(rates.bcv.price);
+  const vigenteEurRate = roundRateTo2(rates.bcv_eur?.price);
+  const nextUsdRate = roundRateTo2(rates.bcv_next_day?.usd);
+  const nextEurRate = roundRateTo2(rates.bcv_next_day?.eur);
+
+  const bcvUsdPrice = nextDayActive ? nextUsdRate : vigenteUsdRate;
+  const bcvEurPrice = nextDayActive ? nextEurRate : vigenteEurRate;
+  const usdtPrice = roundRateTo2(rates.binance.avg);
 
   const activeRate = useMemo(() => {
     if (selectedRate === 'usdt') return usdtPrice;
@@ -890,13 +896,13 @@ function ConverterCard({
   const summaryText = [
     `TasaVzla (${bcvDisplayDate})`,
     `Monto: ${foreignSymbol}${compareBaseForeign.toFixed(2)} ${foreignLabel}`,
-    `• BCV USD (${formatRate(rates.bcv.price)}): Bs. ${(compareBaseForeign * rates.bcv.price).toFixed(2)}`,
-    `• BCV Euro (${formatRate(rates.bcv_eur?.price)}): Bs. ${(compareBaseForeign * (rates.bcv_eur?.price || 0)).toFixed(2)}`,
-    `• USDT Binance (${formatRate(rates.binance.avg)}): Bs. ${(compareBaseForeign * rates.binance.avg).toFixed(2)}`,
+    `• BCV USD (${formatRate(vigenteUsdRate)}): Bs. ${(compareBaseForeign * vigenteUsdRate).toFixed(2)}`,
+    `• BCV Euro (${formatRate(vigenteEurRate)}): Bs. ${(compareBaseForeign * vigenteEurRate).toFixed(2)}`,
+    `• USDT Binance (${formatRate(usdtPrice)}): Bs. ${(compareBaseForeign * usdtPrice).toFixed(2)}`,
     ...(rates.bcv_next_day?.is_published
       ? [
-          `• BCV ${nextDayShort} USD (${formatRate(rates.bcv_next_day.usd)}): Bs. ${(compareBaseForeign * rates.bcv_next_day.usd).toFixed(2)}`,
-          `• BCV ${nextDayShort} EUR (${formatRate(rates.bcv_next_day.eur)}): Bs. ${(compareBaseForeign * rates.bcv_next_day.eur).toFixed(2)}`,
+          `• BCV ${nextDayShort} USD (${formatRate(nextUsdRate)}): Bs. ${(compareBaseForeign * nextUsdRate).toFixed(2)}`,
+          `• BCV ${nextDayShort} EUR (${formatRate(nextEurRate)}): Bs. ${(compareBaseForeign * nextEurRate).toFixed(2)}`,
         ]
       : []),
   ].join('\n');
@@ -1157,26 +1163,26 @@ function ConverterCard({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <CompareRow
                 label="Dólar BCV (Vigente)"
-                rate={rates.bcv.price}
-                total={compareBaseForeign * rates.bcv.price}
+                rate={vigenteUsdRate}
+                total={compareBaseForeign * vigenteUsdRate}
               />
               <CompareRow
                 label="Euro BCV (Vigente)"
-                rate={rates.bcv_eur?.price || 0}
-                total={compareBaseForeign * (rates.bcv_eur?.price || 0)}
+                rate={vigenteEurRate}
+                total={compareBaseForeign * vigenteEurRate}
               />
               <CompareRow
                 label="USDT Binance P2P"
-                rate={rates.binance.avg}
-                total={compareBaseForeign * rates.binance.avg}
+                rate={usdtPrice}
+                total={compareBaseForeign * usdtPrice}
                 accent="text-yellow-300"
                 className={!rates.bcv_next_day?.is_published ? 'sm:col-span-2' : ''}
               />
               {rates.bcv_next_day?.is_published && (
                 <CompareRow
                   label={`BCV ${nextDayShort} (USD)`}
-                  rate={rates.bcv_next_day.usd}
-                  total={compareBaseForeign * rates.bcv_next_day.usd}
+                  rate={nextUsdRate}
+                  total={compareBaseForeign * nextUsdRate}
                   accent="text-emerald-300"
                 />
               )}
