@@ -18,6 +18,7 @@ import {
   Check,
   Sparkles,
   X,
+  Share2,
 } from 'lucide-react';
 import {
   AreaChart,
@@ -150,6 +151,7 @@ export default function App() {
   const [useNextDayInCalc, setUseNextDayInCalc] = useState(false);
   const [initializedNextDayDefault, setInitializedNextDayDefault] = useState(false);
   const [chartCurrency, setChartCurrency] = useState<ChartCurrency>('usd');
+  const [sharedFeedback, setSharedFeedback] = useState(false);
 
   const fetchData = useCallback(async (forceRefresh = false) => {
     setRefreshing(true);
@@ -233,6 +235,43 @@ export default function App() {
 
   const hasEurHistory = history.some((h) => h.bcv_eur != null && h.bcv_eur > 0);
 
+  const handleShareApp = async () => {
+    const appUrl = window.location.origin;
+    const shareLines = [
+      'TasaVzla — Tasas en tiempo real',
+      `• Dólar BCV: Bs. ${formatRate(fallbackRates.bcv.price)}`,
+      `• Euro BCV: Bs. ${formatRate(fallbackRates.bcv_eur?.price)}`,
+      `• USDT Binance: Bs. ${formatRate(fallbackRates.binance.avg)}`,
+    ];
+    if (nextDay?.is_published) {
+      shareLines.push(
+        `• BCV ${nextDayName}: USD Bs. ${formatRate(nextDay.usd)} | EUR Bs. ${formatRate(nextDay.eur)}`
+      );
+    }
+    const shareText = shareLines.join('\n');
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'TasaVzla — BCV (USD y EUR) y Binance P2P',
+          text: shareText,
+          url: appUrl,
+        });
+        return;
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(`${shareText}\n${appUrl}`);
+      setSharedFeedback(true);
+      setTimeout(() => setSharedFeedback(false), 2000);
+    } catch {
+      // Ignore if clipboard access is unavailable
+    }
+  };
+
   return (
     <div className="relative min-h-screen bg-slate-950 text-slate-100 overflow-x-hidden pb-14">
       {/* Dynamic Background Glows */}
@@ -258,14 +297,42 @@ export default function App() {
               </p>
             </div>
           </div>
-          <button
-            onClick={() => fetchData(true)}
-            disabled={refreshing}
-            className="flex items-center gap-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 px-3.5 py-2 text-xs font-semibold text-yellow-400 transition-all duration-200 active:scale-95 disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCcw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Actualizar</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleShareApp}
+              title="Compartir TasaVzla"
+              aria-label="Compartir TasaVzla"
+              className={`flex items-center gap-2 rounded-xl border px-3 sm:px-3.5 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer ${
+                sharedFeedback
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  : 'bg-slate-800/80 hover:bg-slate-700/80 border-slate-700 text-blue-400'
+              }`}
+            >
+              {sharedFeedback ? (
+                <>
+                  <Check className="h-4 w-4 text-emerald-400" />
+                  <span className="hidden sm:inline">¡Copiado!</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-4 w-4" />
+                  <span className="hidden sm:inline">Compartir</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => fetchData(true)}
+              disabled={refreshing}
+              title="Actualizar tasas"
+              aria-label="Actualizar tasas"
+              className="flex items-center gap-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 px-3 sm:px-3.5 py-2 text-xs font-semibold text-yellow-400 transition-all duration-200 active:scale-95 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCcw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Actualizar</span>
+            </button>
+          </div>
         </header>
 
         {error && (
