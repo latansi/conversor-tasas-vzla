@@ -17,18 +17,9 @@ import {
   Copy,
   Check,
   Sparkles,
-  X,
   Share2,
+  RotateCcw,
 } from 'lucide-react';
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from 'recharts';
 
 interface BcvRateEntry {
   price: number;
@@ -60,16 +51,7 @@ interface RateData {
   };
 }
 
-interface HistoryPoint {
-  date_key?: string;
-  fecha: string;
-  bcv: number;
-  bcv_eur?: number | null;
-  binance_avg?: number | null;
-}
-
 type SelectedRateType = 'bcv' | 'eur' | 'usdt';
-type ChartCurrency = 'usd' | 'eur' | 'both';
 
 function isWeekendInVenezuela(): boolean {
   try {
@@ -141,6 +123,14 @@ function roundRateTo2(value?: number | null): number {
   return Number(value.toFixed(2));
 }
 
+function formatBsTotal(value: number): string {
+  if (isNaN(value)) return '0,00';
+  const fixed = value.toFixed(2);
+  const [intPart, decPart] = fixed.split('.');
+  const withThousands = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${withThousands},${decPart}`;
+}
+
 function extractDayName(label?: string | null): string {
   if (!label) return 'Próximo día hábil';
   const commaIdx = label.indexOf(',');
@@ -149,13 +139,11 @@ function extractDayName(label?: string | null): string {
 
 export default function App() {
   const [rates, setRates] = useState<RateData | null>(null);
-  const [history, setHistory] = useState<HistoryPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [useNextDayInCalc, setUseNextDayInCalc] = useState(false);
   const [initializedNextDayDefault, setInitializedNextDayDefault] = useState(false);
-  const [chartCurrency, setChartCurrency] = useState<ChartCurrency>('usd');
   const [sharedFeedback, setSharedFeedback] = useState(false);
 
   const fetchData = useCallback(async (forceRefresh = false) => {
@@ -167,12 +155,6 @@ export default function App() {
       if (!ratesRes.ok) throw new Error('Error al obtener tasas');
       const ratesJson: RateData = await ratesRes.json();
       setRates(ratesJson);
-
-      const historyRes = await fetch(`/api/history${query}`);
-      if (historyRes.ok) {
-        const historyJson: HistoryPoint[] = await historyRes.json();
-        setHistory(historyJson);
-      }
     } catch (err: any) {
       console.error('Failed to fetch data', err);
       setError('No se pudieron actualizar algunas tasas. Usando datos de respaldo.');
@@ -238,8 +220,6 @@ export default function App() {
       ? ((nextDay.eur - bcvEurPrice) / bcvEurPrice) * 100
       : null;
 
-  const hasEurHistory = history.some((h) => h.bcv_eur != null && h.bcv_eur > 0);
-
   const handleShareApp = async () => {
     const appUrl = window.location.origin;
     const shareLines = [
@@ -287,28 +267,29 @@ export default function App() {
       {/* Main Container */}
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         {/* Glassmorphic Header */}
-        <header className="sticky top-0 z-50 my-4 flex items-center justify-between rounded-2xl border border-slate-800/80 bg-slate-900/70 p-4 backdrop-blur-md shadow-lg">
-          <div className="flex items-center gap-3">
-            <div className="relative flex h-3 w-3">
+        <header className="sticky top-0 z-50 my-4 flex items-center justify-between gap-2 rounded-2xl border border-slate-800/80 bg-slate-900/70 p-3.5 sm:p-4 backdrop-blur-md shadow-lg">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="relative flex h-3 w-3 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
             </div>
-            <div>
-              <h1 className="bg-gradient-to-r from-yellow-400 via-amber-200 to-yellow-500 bg-clip-text text-xl font-extrabold tracking-tight text-transparent">
+            <div className="min-w-0">
+              <h1 className="bg-gradient-to-r from-yellow-400 via-amber-200 to-yellow-500 bg-clip-text text-lg sm:text-xl font-extrabold tracking-tight text-transparent leading-tight">
                 TasaVzla
               </h1>
-              <p className="text-[10px] text-slate-400 font-medium tracking-wider uppercase">
+              <p className="text-[9px] sm:text-[10px] text-slate-400 font-medium tracking-wider uppercase truncate">
                 BCV (USD · EUR) &amp; Binance P2P
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleShareApp}
-              title="Compartir TasaVzla"
-              aria-label="Compartir TasaVzla"
-              className={`flex items-center gap-2 rounded-xl border px-3 sm:px-3.5 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer ${
+              title="Compartir app"
+              aria-label="Compartir app"
+              className={`flex items-center gap-1.5 rounded-xl border px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
                 sharedFeedback
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                   : 'bg-slate-800/80 hover:bg-slate-700/80 border-slate-700 text-blue-400'
@@ -316,13 +297,13 @@ export default function App() {
             >
               {sharedFeedback ? (
                 <>
-                  <Check className="h-4 w-4 text-emerald-400" />
-                  <span className="hidden sm:inline">¡Copiado!</span>
+                  <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-400 shrink-0" />
+                  <span>¡Copiado!</span>
                 </>
               ) : (
                 <>
-                  <Share2 className="h-4 w-4" />
-                  <span className="hidden sm:inline">Compartir</span>
+                  <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                  <span>Compartir app</span>
                 </>
               )}
             </button>
@@ -332,7 +313,7 @@ export default function App() {
               disabled={refreshing}
               title="Actualizar tasas"
               aria-label="Actualizar tasas"
-              className="flex items-center gap-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 px-3 sm:px-3.5 py-2 text-xs font-semibold text-yellow-400 transition-all duration-200 active:scale-95 disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-yellow-400 transition-all duration-200 active:scale-95 disabled:opacity-50 cursor-pointer"
             >
               <RefreshCcw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Actualizar</span>
@@ -348,13 +329,42 @@ export default function App() {
         )}
 
         <main className="space-y-6">
-          {/* Interactive Calculator (styled after user's reference image) */}
+          {/* Interactive Calculator with Fixed 3-Rate Results */}
           <section id="calculadora">
             <ConverterCard
               rates={fallbackRates}
               useNextDay={useNextDayInCalc}
               onToggleNextDay={setUseNextDayInCalc}
             />
+          </section>
+
+          {/* Spread Indicator Banner (immediately below calculator) */}
+          <section className="mx-auto max-w-xl">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/45 p-4 backdrop-blur-sm shadow-lg">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-yellow-500/10 p-2 border border-yellow-500/20 shrink-0">
+                  <TrendingUp className="h-5 w-5 text-yellow-400" />
+                </div>
+                <div>
+                  <p className="text-xs text-slate-400 font-semibold">
+                    Brecha Cambiaria (Binance USDT vs BCV)
+                  </p>
+                  <p className="text-sm text-slate-200 font-medium">
+                    Diferencia actual frente al Dólar y Euro oficial del BCV.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 font-extrabold text-xs sm:text-sm tabular-nums">
+                  USD: {spreadUsdPercent >= 0 ? '+' : ''}
+                  {spreadUsdPercent.toFixed(2)}%
+                </span>
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-extrabold text-xs sm:text-sm tabular-nums">
+                  EUR: {spreadEurPercent >= 0 ? '+' : ''}
+                  {spreadEurPercent.toFixed(2)}%
+                </span>
+              </div>
+            </div>
           </section>
 
           {/* Recuadro Tasa Próximo Día Hábil / Lunes (BCV Oficial) */}
@@ -575,143 +585,7 @@ export default function App() {
             </div>
           </section>
 
-          {/* Spread Indicator Banner */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/35 p-4 backdrop-blur-sm">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-yellow-500/10 p-2 border border-yellow-500/20 shrink-0">
-                <TrendingUp className="h-5 w-5 text-yellow-400" />
-              </div>
-              <div>
-                <p className="text-xs text-slate-400 font-semibold">
-                  Brecha Cambiaria (Binance USDT vs BCV)
-                </p>
-                <p className="text-sm text-slate-200 font-medium">
-                  Diferencia actual frente al Dólar y Euro oficial del BCV.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 self-end sm:self-center">
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 font-extrabold text-xs sm:text-sm tabular-nums">
-                USD: {spreadUsdPercent >= 0 ? '+' : ''}
-                {spreadUsdPercent.toFixed(2)}%
-              </span>
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-extrabold text-xs sm:text-sm tabular-nums">
-                EUR: {spreadEurPercent >= 0 ? '+' : ''}
-                {spreadEurPercent.toFixed(2)}%
-              </span>
-            </div>
-          </div>
-
-          {/* Historical Rate Graph */}
-          {history.length > 0 && (
-            <section className="rounded-3xl border border-slate-800/80 bg-slate-900/40 p-5 sm:p-6 backdrop-blur-sm shadow-xl">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5 text-blue-400" />
-                  <h2 className="text-base font-semibold text-slate-100">
-                    Tendencia Tasas Oficiales BCV
-                  </h2>
-                </div>
-                {hasEurHistory && (
-                  <div className="inline-flex rounded-xl bg-slate-950/80 p-1 border border-slate-800 self-start sm:self-auto">
-                    {(
-                      [
-                        { id: 'usd', label: 'Dólar' },
-                        { id: 'eur', label: 'Euro' },
-                        { id: 'both', label: 'Ambos' },
-                      ] as const
-                    ).map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setChartCurrency(tab.id)}
-                        className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                          chartCurrency === tab.id
-                            ? 'bg-blue-600 text-white'
-                            : 'text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart
-                    data={history}
-                    margin={{ top: 10, right: 8, left: -12, bottom: 0 }}
-                  >
-                    <defs>
-                      <linearGradient id="colorBcv" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.25} />
-                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient id="colorEur" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#818cf8" stopOpacity={0.25} />
-                        <stop offset="95%" stopColor="#818cf8" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="#1e293b"
-                      opacity={0.5}
-                    />
-                    <XAxis
-                      dataKey="fecha"
-                      stroke="#64748b"
-                      fontSize={11}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      stroke="#64748b"
-                      fontSize={11}
-                      domain={['auto', 'auto']}
-                      tickLine={false}
-                      tickFormatter={(v) => `Bs.${Math.round(Number(v))}`}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        borderColor: '#334155',
-                        borderRadius: '12px',
-                        color: '#f8fafc',
-                        fontSize: '12px',
-                      }}
-                      formatter={(value: any, name: any) => [
-                        `Bs. ${Number(value).toFixed(2)}`,
-                        name === 'bcv_eur' ? 'Euro BCV' : 'Dólar BCV',
-                      ]}
-                    />
-                    {(chartCurrency === 'usd' || chartCurrency === 'both') && (
-                      <Area
-                        type="monotone"
-                        dataKey="bcv"
-                        name="bcv"
-                        stroke="#3b82f6"
-                        strokeWidth={2}
-                        fillOpacity={1}
-                        fill="url(#colorBcv)"
-                      />
-                    )}
-                    {hasEurHistory &&
-                      (chartCurrency === 'eur' || chartCurrency === 'both') && (
-                        <Area
-                          type="monotone"
-                          dataKey="bcv_eur"
-                          name="bcv_eur"
-                          stroke="#818cf8"
-                          strokeWidth={2}
-                          fillOpacity={1}
-                          fill="url(#colorEur)"
-                        />
-                      )}
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
-          )}
+          {/* Espacio reservado a futuro para publicidad / patrocinadores de clientes */}
         </main>
       </div>
     </div>
@@ -750,35 +624,6 @@ function ChangeBadge({
   );
 }
 
-function CompareDocsIcon({ className = 'h-9 w-9' }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 48 48"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      {/* Left document */}
-      <rect x="6" y="7" width="14" height="20" rx="2" />
-      <line x1="9.5" y1="12" x2="16.5" y2="12" />
-      <line x1="9.5" y1="16" x2="16.5" y2="16" />
-      <line x1="9.5" y1="20" x2="14.5" y2="20" />
-      {/* Right document */}
-      <rect x="28" y="7" width="14" height="20" rx="2" />
-      <line x1="31.5" y1="12" x2="38.5" y2="12" />
-      <line x1="31.5" y1="16" x2="38.5" y2="16" />
-      <line x1="31.5" y1="20" x2="36.5" y2="20" />
-      {/* Magnifying glass in center */}
-      <circle cx="24" cy="24" r="7.5" fill="#2e3138" />
-      <line x1="24" y1="31.5" x2="24" y2="41" strokeWidth="2.8" />
-    </svg>
-  );
-}
-
 function ConverterCard({
   rates,
   useNextDay,
@@ -792,8 +637,7 @@ function ConverterCard({
   const [foreignInput, setForeignInput] = useState<string>('');
   const [vesInput, setVesInput] = useState<string>('');
   const [lastEdited, setLastEdited] = useState<'foreign' | 'ves'>('foreign');
-  const [copiedField, setCopiedField] = useState<'foreign' | 'ves' | 'summary' | null>(null);
-  const [showCompare, setShowCompare] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const nextDayActive = Boolean(useNextDay && rates.bcv_next_day?.is_published);
   const nextDayShort = extractDayName(rates.bcv_next_day?.fecha_valor_label);
@@ -814,8 +658,30 @@ function ConverterCard({
   }, [selectedRate, usdtPrice, bcvEurPrice, bcvUsdPrice]);
 
   const parseInput = (val: string): number | null => {
-    const normalized = val.replace(/\s+/g, '').replace(/,/g, '.');
-    if (normalized === '' || normalized === '.') return null;
+    const cleaned = val.replace(/\s+/g, '');
+    if (!cleaned || cleaned === '.' || cleaned === ',') return null;
+
+    let normalized = cleaned;
+    const lastDot = cleaned.lastIndexOf('.');
+    const lastComma = cleaned.lastIndexOf(',');
+
+    if (lastDot !== -1 && lastComma !== -1) {
+      // Both separators present: the last one is decimal, the other is thousands
+      if (lastComma > lastDot) {
+        normalized = cleaned.replace(/\./g, '').replace(',', '.');
+      } else {
+        normalized = cleaned.replace(/,/g, '');
+      }
+    } else if (lastComma !== -1) {
+      // Only commas present
+      const commaCount = (cleaned.match(/,/g) || []).length;
+      normalized = commaCount > 1 ? cleaned.replace(/,/g, '') : cleaned.replace(',', '.');
+    } else if (lastDot !== -1) {
+      // Only dots present
+      const dotCount = (cleaned.match(/\./g) || []).length;
+      normalized = dotCount > 1 ? cleaned.replace(/\./g, '') : cleaned;
+    }
+
     const num = parseFloat(normalized);
     return isNaN(num) ? null : num;
   };
@@ -828,7 +694,7 @@ function ConverterCard({
       if (num === null) {
         setVesInput('');
       } else {
-        setVesInput((num * activeRate).toFixed(2));
+        setVesInput(formatBsTotal(num * activeRate));
       }
     } else {
       const num = parseInput(vesInput);
@@ -849,7 +715,7 @@ function ConverterCard({
     if (num === null || !activeRate) {
       setVesInput('');
     } else {
-      setVesInput((num * activeRate).toFixed(2));
+      setVesInput(formatBsTotal(num * activeRate));
     }
   };
 
@@ -865,12 +731,12 @@ function ConverterCard({
     }
   };
 
-  const handleCopy = async (text: string, field: 'foreign' | 'ves' | 'summary') => {
+  const handleCopy = async (text: string, key: string) => {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedField(field);
-      setTimeout(() => setCopiedField(null), 1600);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1600);
     } catch {
       // Fallback ignored silently if clipboard blocked
     }
@@ -889,20 +755,25 @@ function ConverterCard({
   );
   const usdtDisplayDate = formatUsdtTimestamp(rates.binance.last_update);
 
-  // Comparison calculations (defaults to 1 unit if empty so the compare panel is always informative)
+  // Comparison calculations (defaults to 1 unit if empty so the 3 results are always informative)
   const compareBaseForeign = parseInput(foreignInput) ?? 1;
-  const compareBaseVes = parseInput(vesInput);
+
+  const usdTotal = compareBaseForeign * vigenteUsdRate;
+  const eurTotal = compareBaseForeign * vigenteEurRate;
+  const usdtTotal = compareBaseForeign * usdtPrice;
+  const nextUsdTotal = compareBaseForeign * nextUsdRate;
+  const nextEurTotal = compareBaseForeign * nextEurRate;
 
   const summaryText = [
     `TasaVzla (${bcvDisplayDate})`,
     `Monto: ${foreignSymbol}${compareBaseForeign.toFixed(2)} ${foreignLabel}`,
-    `• BCV USD (${formatRate(vigenteUsdRate)}): Bs. ${(compareBaseForeign * vigenteUsdRate).toFixed(2)}`,
-    `• BCV Euro (${formatRate(vigenteEurRate)}): Bs. ${(compareBaseForeign * vigenteEurRate).toFixed(2)}`,
-    `• USDT Binance (${formatRate(usdtPrice)}): Bs. ${(compareBaseForeign * usdtPrice).toFixed(2)}`,
+    `• Dólar BCV (${formatRate(vigenteUsdRate)}): Bs. ${formatBsTotal(usdTotal)}`,
+    `• Euro BCV (${formatRate(vigenteEurRate)}): Bs. ${formatBsTotal(eurTotal)}`,
+    `• USDT Binance (${formatRate(usdtPrice)}): Bs. ${formatBsTotal(usdtTotal)}`,
     ...(rates.bcv_next_day?.is_published
       ? [
-          `• BCV ${nextDayShort} USD (${formatRate(nextUsdRate)}): Bs. ${(compareBaseForeign * nextUsdRate).toFixed(2)}`,
-          `• BCV ${nextDayShort} EUR (${formatRate(nextEurRate)}): Bs. ${(compareBaseForeign * nextEurRate).toFixed(2)}`,
+          `• BCV ${nextDayShort} USD (${formatRate(nextUsdRate)}): Bs. ${formatBsTotal(nextUsdTotal)}`,
+          `• BCV ${nextDayShort} EUR (${formatRate(nextEurRate)}): Bs. ${formatBsTotal(nextEurTotal)}`,
         ]
       : []),
   ].join('\n');
@@ -925,7 +796,7 @@ function ConverterCard({
 
   return (
     <div className="mx-auto max-w-xl">
-      {/* Main Dark Calculator Card (matches shared reference image) */}
+      {/* Main Dark Calculator Card */}
       <div className="rounded-[28px] border-2 border-slate-400/55 bg-[#2e3138] p-4 sm:p-6 shadow-2xl">
         {/* Optional switcher when next business day rate is already published on BCV */}
         {rates.bcv_next_day?.is_published && (
@@ -1028,170 +899,187 @@ function ConverterCard({
           </div>
         </div>
 
-        {/* Inputs + Copy Icons + Compare Icon Row */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <div className="flex-1 space-y-3">
-            {/* Foreign Currency Input Row */}
-            <div className="flex items-center gap-2">
-              <div className="flex-1 flex items-center gap-3 rounded-xl border border-slate-400/55 bg-slate-800/35 px-3.5 py-2.5 sm:py-3 focus-within:border-blue-400 focus-within:bg-slate-900/55 transition-colors">
-                <span className="w-8 text-center text-2xl font-bold text-slate-300 select-none shrink-0">
-                  {foreignSymbol}
-                </span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={foreignInput}
-                  onChange={(e) => handleForeignChange(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  placeholder={foreignLabel}
-                  aria-label={foreignLabel}
-                  className="w-full bg-transparent text-lg sm:text-xl font-semibold text-white placeholder:text-slate-400 focus:outline-none tabular-nums"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => handleCopy(foreignInput, 'foreign')}
-                disabled={!foreignInput}
-                title={`Copiar ${foreignLabel}`}
-                aria-label={`Copiar ${foreignLabel}`}
-                className="p-2 rounded-xl text-slate-200 hover:bg-slate-700/70 hover:text-white disabled:opacity-40 transition-colors cursor-pointer shrink-0"
-              >
-                {copiedField === 'foreign' ? (
-                  <Check className="h-6 w-6 text-emerald-400" />
-                ) : (
-                  <Copy className="h-6 w-6" />
-                )}
-              </button>
+        {/* Centered Inputs + Copy Buttons */}
+        <div className="mx-auto max-w-md space-y-3">
+          {/* Foreign Currency Input Row */}
+          <div className="flex items-center gap-2">
+            <div className="flex-1 flex items-center gap-3 rounded-xl border border-slate-400/55 bg-slate-800/35 px-3.5 py-2.5 sm:py-3 focus-within:border-blue-400 focus-within:bg-slate-900/55 transition-colors">
+              <span className="w-8 text-center text-2xl font-bold text-slate-300 select-none shrink-0">
+                {foreignSymbol}
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={foreignInput}
+                onChange={(e) => handleForeignChange(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                placeholder={foreignLabel}
+                aria-label={foreignLabel}
+                className="w-full bg-transparent text-lg sm:text-xl font-semibold text-white placeholder:text-slate-400 focus:outline-none tabular-nums"
+              />
             </div>
-
-            {/* Bolívares Input Row */}
-            <div className="flex items-center gap-2">
-              <div className="flex-1 flex items-center gap-3 rounded-xl border border-slate-400/55 bg-slate-800/35 px-3.5 py-2.5 sm:py-3 focus-within:border-blue-400 focus-within:bg-slate-900/55 transition-colors">
-                <span className="w-8 h-8 rounded-full border-2 border-slate-300 text-slate-300 text-xs font-extrabold flex items-center justify-center select-none shrink-0">
-                  Bs
-                </span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={vesInput}
-                  onChange={(e) => handleVesChange(e.target.value)}
-                  onFocus={(e) => e.target.select()}
-                  placeholder="Bolívares"
-                  aria-label="Bolívares"
-                  className="w-full bg-transparent text-lg sm:text-xl font-semibold text-white placeholder:text-slate-400 focus:outline-none tabular-nums"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => handleCopy(vesInput, 'ves')}
-                disabled={!vesInput}
-                title="Copiar Bolívares"
-                aria-label="Copiar Bolívares"
-                className="p-2 rounded-xl text-slate-200 hover:bg-slate-700/70 hover:text-white disabled:opacity-40 transition-colors cursor-pointer shrink-0"
-              >
-                {copiedField === 'ves' ? (
-                  <Check className="h-6 w-6 text-emerald-400" />
-                ) : (
-                  <Copy className="h-6 w-6" />
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => handleCopy(foreignInput, 'foreign')}
+              disabled={!foreignInput}
+              title={`Copiar ${foreignLabel}`}
+              aria-label={`Copiar ${foreignLabel}`}
+              className="p-2 rounded-xl text-slate-200 hover:bg-slate-700/70 hover:text-white disabled:opacity-40 transition-colors cursor-pointer shrink-0"
+            >
+              {copiedKey === 'foreign' ? (
+                <Check className="h-6 w-6 text-emerald-400" />
+              ) : (
+                <Copy className="h-6 w-6" />
+              )}
+            </button>
           </div>
 
-          {/* Right Compare / Breakdown Button (matching the docs + magnifier icon) */}
-          <button
-            type="button"
-            onClick={() => setShowCompare((prev) => !prev)}
-            title="Comparar en todas las tasas"
-            aria-label="Comparar en todas las tasas"
-            className={`p-2 rounded-2xl transition-all cursor-pointer shrink-0 flex flex-col items-center justify-center ${
-              showCompare
-                ? 'bg-blue-600/25 text-blue-300 ring-1 ring-blue-400/50'
-                : 'text-slate-200 hover:bg-slate-700/70 hover:text-white'
-            }`}
-          >
-            <CompareDocsIcon className="h-10 w-10 sm:h-11 sm:w-11" />
-          </button>
+          {/* Bolívares Input Row */}
+          <div className="flex items-center gap-2">
+            <div className="flex-1 flex items-center gap-3 rounded-xl border border-slate-400/55 bg-slate-800/35 px-3.5 py-2.5 sm:py-3 focus-within:border-blue-400 focus-within:bg-slate-900/55 transition-colors">
+              <span className="w-8 h-8 rounded-full border-2 border-slate-300 text-slate-300 text-xs font-extrabold flex items-center justify-center select-none shrink-0">
+                Bs
+              </span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={vesInput}
+                onChange={(e) => handleVesChange(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                placeholder="Bolívares"
+                aria-label="Bolívares"
+                className="w-full bg-transparent text-lg sm:text-xl font-semibold text-white placeholder:text-slate-400 focus:outline-none tabular-nums"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => handleCopy(vesInput, 'ves')}
+              disabled={!vesInput}
+              title="Copiar Bolívares"
+              aria-label="Copiar Bolívares"
+              className="p-2 rounded-xl text-slate-200 hover:bg-slate-700/70 hover:text-white disabled:opacity-40 transition-colors cursor-pointer shrink-0"
+            >
+              {copiedKey === 'ves' ? (
+                <Check className="h-6 w-6 text-emerald-400" />
+              ) : (
+                <Copy className="h-6 w-6" />
+              )}
+            </button>
+          </div>
+
+          {/* Reset Amounts Button */}
+          <div className="flex justify-center pt-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setForeignInput('');
+                setVesInput('');
+              }}
+              disabled={!foreignInput && !vesInput}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-500/50 bg-slate-800/70 hover:bg-slate-700/80 hover:text-white px-4 py-1.5 text-xs font-semibold text-slate-300 transition-all active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Limpiar montos
+            </button>
+          </div>
         </div>
 
-        {/* Expandable Comparison Panel */}
-        {showCompare && (
-          <div className="mt-4 rounded-2xl border border-slate-600/60 bg-slate-900/75 p-4 text-xs space-y-2.5">
-            <div className="flex items-center justify-between border-b border-slate-700/70 pb-2">
-              <span className="font-bold text-slate-200">
-                Comparativa para {foreignSymbol}
-                {compareBaseForeign.toFixed(2)} {foreignLabel}
-                {compareBaseVes !== null && (
-                  <span className="text-slate-400 font-normal">
-                    {' '}
-                    (Bs.{' '}
-                    {compareBaseVes.toLocaleString('en-US', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                    )
-                  </span>
-                )}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleCopy(summaryText, 'summary')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-[11px] font-semibold text-blue-300 cursor-pointer"
-                >
-                  {copiedField === 'summary' ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" /> Copiado
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" /> Copiar
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowCompare(false)}
-                  className="p-1 text-slate-400 hover:text-white cursor-pointer"
-                  aria-label="Cerrar comparativa"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
+        {/* Fixed 3-Rates Comparison Panel with Individual Copy Buttons */}
+        <div className="mt-5 rounded-2xl border border-slate-600/60 bg-slate-900/75 p-3.5 sm:p-4 text-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-700/70 pb-2.5">
+            <span className="font-semibold text-slate-200 text-xs sm:text-[13px]">
+              Seleccione y copie la tasa a compartir
+            </span>
+            <button
+              type="button"
+              onClick={() => handleCopy(summaryText, 'summary')}
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/80 px-2.5 py-1 text-[11px] font-semibold text-blue-300 transition-colors cursor-pointer shrink-0"
+            >
+              {copiedKey === 'summary' ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" /> Copiado
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" /> Copiar todo
+                </>
+              )}
+            </button>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <CompareRow
-                label="Dólar BCV (Vigente)"
-                rate={vigenteUsdRate}
-                total={compareBaseForeign * vigenteUsdRate}
-              />
-              <CompareRow
-                label="Euro BCV (Vigente)"
-                rate={vigenteEurRate}
-                total={compareBaseForeign * vigenteEurRate}
-              />
-              <CompareRow
-                label="USDT Binance P2P"
-                rate={usdtPrice}
-                total={compareBaseForeign * usdtPrice}
-                accent="text-yellow-300"
-                className={!rates.bcv_next_day?.is_published ? 'sm:col-span-2' : ''}
-              />
-              {rates.bcv_next_day?.is_published && (
+          <div className="space-y-2">
+            <CompareRow
+              label="Dólar BCV (Vigente)"
+              rate={vigenteUsdRate}
+              total={usdTotal}
+              copied={copiedKey === 'row-usd'}
+              onCopy={() =>
+                handleCopy(
+                  `Dólar BCV (Bs. ${formatRate(vigenteUsdRate)}): $${compareBaseForeign.toFixed(2)} = Bs. ${formatBsTotal(usdTotal)}`,
+                  'row-usd'
+                )
+              }
+            />
+            <CompareRow
+              label="Euro BCV (Vigente)"
+              rate={vigenteEurRate}
+              total={eurTotal}
+              copied={copiedKey === 'row-eur'}
+              onCopy={() =>
+                handleCopy(
+                  `Euro BCV (Bs. ${formatRate(vigenteEurRate)}): €${compareBaseForeign.toFixed(2)} = Bs. ${formatBsTotal(eurTotal)}`,
+                  'row-eur'
+                )
+              }
+            />
+            <CompareRow
+              label="USDT Binance P2P"
+              rate={usdtPrice}
+              total={usdtTotal}
+              accent="text-yellow-300"
+              copied={copiedKey === 'row-usdt'}
+              onCopy={() =>
+                handleCopy(
+                  `USDT Binance (Bs. ${formatRate(usdtPrice)}): $${compareBaseForeign.toFixed(2)} = Bs. ${formatBsTotal(usdtTotal)}`,
+                  'row-usdt'
+                )
+              }
+            />
+            {rates.bcv_next_day?.is_published && (
+              <>
                 <CompareRow
                   label={`BCV ${nextDayShort} (USD)`}
                   rate={nextUsdRate}
-                  total={compareBaseForeign * nextUsdRate}
+                  total={nextUsdTotal}
                   accent="text-emerald-300"
+                  copied={copiedKey === 'row-next-usd'}
+                  onCopy={() =>
+                    handleCopy(
+                      `Dólar BCV ${nextDayShort} (Bs. ${formatRate(nextUsdRate)}): $${compareBaseForeign.toFixed(2)} = Bs. ${formatBsTotal(nextUsdTotal)}`,
+                      'row-next-usd'
+                    )
+                  }
                 />
-              )}
-            </div>
+                <CompareRow
+                  label={`BCV ${nextDayShort} (EUR)`}
+                  rate={nextEurRate}
+                  total={nextEurTotal}
+                  accent="text-emerald-300"
+                  copied={copiedKey === 'row-next-eur'}
+                  onCopy={() =>
+                    handleCopy(
+                      `Euro BCV ${nextDayShort} (Bs. ${formatRate(nextEurRate)}): €${compareBaseForeign.toFixed(2)} = Bs. ${formatBsTotal(nextEurTotal)}`,
+                      'row-next-eur'
+                    )
+                  }
+                />
+              </>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
-      {/* Footer Update Timestamps right below the card (matches reference image) */}
+      {/* Footer Update Timestamps right below the card */}
       <div className="mt-3 text-center space-y-1 text-xs sm:text-sm font-semibold">
         <p className="text-slate-200">
           Act. BCV:{' '}
@@ -1255,27 +1143,48 @@ function CompareRow({
   rate,
   total,
   accent = 'text-slate-100',
-  className = '',
+  copied = false,
+  onCopy,
 }: {
   label: string;
   rate: number;
   total: number;
   accent?: string;
-  className?: string;
+  copied?: boolean;
+  onCopy: () => void;
 }) {
   return (
-    <div
-      className={`flex items-center justify-between rounded-xl bg-slate-950/60 border border-slate-800/80 px-3 py-2 ${className}`}
-    >
-      <div>
-        <span className="text-[11px] text-slate-400 block">{label}</span>
+    <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/65 border border-slate-800/80 hover:border-slate-700/80 px-3 py-2.5 transition-colors">
+      <div className="min-w-0">
+        <span className="text-xs font-medium text-slate-300 block truncate">
+          {label}
+        </span>
         <span className="text-[10px] text-slate-500 font-mono">
           Tasa: Bs. {formatRate(rate)}
         </span>
       </div>
-      <span className={`text-sm font-extrabold tabular-nums ${accent}`}>
-        Bs. {total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-      </span>
+      <div className="flex items-center gap-2.5 shrink-0">
+        <span className={`text-sm sm:text-base font-extrabold tabular-nums ${accent}`}>
+          Bs. {formatBsTotal(total)}
+        </span>
+        <button
+          type="button"
+          onClick={onCopy}
+          title={`Copiar ${label}`}
+          aria-label={`Copiar ${label}`}
+          className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
+            copied
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+              : 'bg-slate-900/80 hover:bg-slate-800 border-slate-700/80 text-slate-300 hover:text-white'
+          }`}
+        >
+          {copied ? (
+            <Check className="h-4 w-4 text-emerald-400" />
+          ) : (
+            <Copy className="h-4 w-4" />
+          )}
+        </button>
+      </div>
     </div>
   );
 }
